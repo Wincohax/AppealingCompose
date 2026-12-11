@@ -141,6 +141,8 @@ public struct CustomCombination: Identifiable, Codable, Hashable {
         guard !trimmedTokens.isEmpty, !outputChar.isEmpty else { return }
 
         let combo = CustomCombination(sequenceTokens: trimmedTokens, outputChar: outputChar, isCustom: true)
+        // the list identifies rows by sequence + output, so the same combination can only exist once
+        guard !customCombinations.contains(where: { $0.id == combo.id }) else { return }
         customCombinations.append(combo)
         saveCustomCombinations()
     }
