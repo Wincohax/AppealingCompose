@@ -1,0 +1,16 @@
+#!/bin/bash
+#
+# Runs as root after the files are copied.
+# Registers and enables the input method for the logged in user, so it shows up in
+# the input menu without logging out. If that fails, logging out and back in does the same.
+#
+
+APP="/Library/Input Methods/AppealingCompose.app"
+
+CONSOLE_USER=$(stat -f %Su /dev/console)
+if [ -n "$CONSOLE_USER" ] && [ "$CONSOLE_USER" != "root" ]; then
+    CONSOLE_UID=$(id -u "$CONSOLE_USER")
+    launchctl asuser "$CONSOLE_UID" sudo -u "$CONSOLE_USER" "$APP/Contents/MacOS/AppealingCompose" --install || true
+fi
+
+exit 0

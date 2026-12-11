@@ -1,0 +1,19 @@
+#!/bin/bash
+#
+# Runs as root before the files are copied.
+# Stops the running input method and removes an older per-user copy, so only the
+# new one in /Library/Input Methods is left (two copies make macOS pick either one).
+#
+
+pkill -x AppealingCompose || true
+
+CONSOLE_USER=$(stat -f %Su /dev/console)
+if [ -n "$CONSOLE_USER" ] && [ "$CONSOLE_USER" != "root" ]; then
+    USER_HOME=$(dscl . -read "/Users/$CONSOLE_USER" NFSHomeDirectory | awk '{print $2}')
+    OLD_COPY="$USER_HOME/Library/Input Methods/AppealingCompose.app"
+    if [ -d "$OLD_COPY" ]; then
+        rm -rf "$OLD_COPY"
+    fi
+fi
+
+exit 0
