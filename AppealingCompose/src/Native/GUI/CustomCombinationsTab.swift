@@ -11,199 +11,193 @@ struct CustomCombinationsTab: View {
     @State private var searchText: String = ""
     @State private var isAddingNew: Bool = false
 
-    // New combination form state
-    @State private var newTokensInput: String = ""
-    @State private var newResultInput: String = ""
-    @State private var errorMessage: String? = nil
+    var body: some View {
+        SettingsPage(title: "Combinations") {
+            SettingsSection(title: "Your Combinations") {
+                CombinationsToolbar(searchText: $searchText) {
+                    isAddingNew = true
+                }
 
-    var filteredCustoms: [CustomCombination] {
-        if searchText.isEmpty {
-            return manager.customCombinations
-        } else {
-            return manager.customCombinations.filter {
-                $0.outputChar.contains(searchText) ||
-                $0.sequenceTokens.joined(separator: " ").localizedCaseInsensitiveContains(searchText)
+                if manager.customCombinations.isEmpty {
+                    EmptyCombinationsCard()
+                } else {
+                    CombinationsList(combinations: manager.customCombinations, searchText: searchText) { combo in
+                        withAnimation(.snappy) {
+                            manager.deleteCombination(combo)
+                        }
+                    }
+                }
             }
+        }
+        .sheet(isPresented: $isAddingNew) {
+            AddCombinationSheet()
+        }
+    }
+}
+
+struct CombinationsToolbar: View {
+    @Binding var searchText: String
+    let onAdd: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            HStack {
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(.secondary)
+                TextField("Search combinations", text: $searchText)
+                    .textFieldStyle(.plain)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 9)
+            .glassEffect(.regular, in: .capsule)
+
+            Button(action: onAdd) {
+                Label("Add Combination", systemImage: "plus")
+            }
+            .buttonStyle(.glassProminent)
+            .controlSize(.large)
+        }
+    }
+}
+
+struct CombinationsList: View {
+    let combinations: [CustomCombination]
+    let searchText: String
+    let onDelete: (CustomCombination) -> Void
+
+    private var filtered: [CustomCombination] {
+        guard !searchText.isEmpty else { return combinations }
+        return combinations.filter {
+            $0.outputChar.contains(searchText) ||
+            $0.sequenceTokens.joined(separator: " ").localizedCaseInsensitiveContains(searchText)
         }
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            // Header & Action Bar
-            HStack(spacing: 12) {
-                HStack {
-                    Image(systemName: "magnifyingglass")
-                        .foregroundColor(.secondary)
-                    TextField("Search custom combinations...", text: $searchText)
-                        .textFieldStyle(PlainTextFieldStyle())
+        LazyVStack(spacing: 10) {
+            ForEach(filtered) { combo in
+                CombinationRow(combination: combo) {
+                    onDelete(combo)
                 }
-                .padding(8)
-                .background(Color(NSColor.controlBackgroundColor))
-                .cornerRadius(8)
-
-                Button(action: {
-                    newTokensInput = ""
-                    newResultInput = ""
-                    errorMessage = nil
-                    isAddingNew = true
-                }) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "plus")
-                        Text("Add Combination")
-                    }
-                    .font(.system(size: 13, weight: .semibold))
-                }
-                .buttonStyle(BorderedProminentButtonStyle())
+                .transition(.scale(scale: 0.95).combined(with: .opacity))
             }
-            .padding(16)
-            .background(Color(NSColor.windowBackgroundColor))
-
-            Divider()
-
-            // List Content
-            if manager.customCombinations.isEmpty {
-                VStack(spacing: 16) {
-                    Spacer()
-                    Image(systemName: "character.book.closed")
-                        .font(.system(size: 48))
-                        .foregroundColor(.secondary.opacity(0.6))
-                    Text("No Custom Combinations Yet")
-                        .font(.headline)
-                        .foregroundColor(.secondary)
-                    Text("Click 'Add Combination' above to create custom compose key shortcuts.")
-                        .font(.subheadline)
-                        .foregroundColor(.secondary.opacity(0.8))
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: 360)
-                    Spacer()
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                List {
-                    ForEach(filteredCustoms) { combo in
-                        HStack(spacing: 16) {
-                            // Output Character Badge
-                            ZStack {
-                                RoundedRectangle(cornerRadius: 8)
-                                    .fill(Color.accentColor.opacity(0.15))
-                                    .frame(width: 44, height: 44)
-                                Text(combo.outputChar)
-                                    .font(.system(size: 22, weight: .bold))
-                                    .foregroundColor(.accentColor)
-                            }
-
-                            // Sequence Tokens
-                            VStack(alignment: .leading, spacing: 4) {
-                                HStack(spacing: 6) {
-                                    Text("Compose Key ⌥")
-                                        .font(.system(.caption, design: .monospaced))
-                                        .padding(.horizontal, 6)
-                                        .padding(.vertical, 3)
-                                        .background(Color.secondary.opacity(0.2))
-                                        .cornerRadius(4)
-
-                                    Text("+")
-                                        .font(.caption)
-                                        .foregroundColor(.secondary)
-
-                                    ForEach(combo.sequenceTokens, id: \.self) { token in
-                                        Text(token)
-                                            .font(.system(.body, design: .monospaced))
-                                            .fontWeight(.bold)
-                                            .padding(.horizontal, 8)
-                                            .padding(.vertical, 3)
-                                            .background(Color.blue.opacity(0.12))
-                                            .foregroundColor(.blue)
-                                            .cornerRadius(6)
-                                    }
-                                }
-
-                                Text("Outputs: \(combo.outputChar)")
-                                    .font(.caption)
-                                    .foregroundColor(.secondary)
-                            }
-
-                            Spacer()
-
-                            // Delete Button
-                            Button(action: {
-                                manager.deleteCombination(combo)
-                            }) {
-                                Image(systemName: "trash")
-                                    .foregroundColor(.red.opacity(0.8))
-                            }
-                            .buttonStyle(PlainButtonStyle())
-                            .help("Delete custom combination")
-                        }
-                        .padding(.vertical, 6)
-                    }
-                }
-                .listStyle(PlainListStyle())
-            }
-        }
-        .sheet(isPresented: $isAddingNew) {
-            VStack(alignment: .leading, spacing: 18) {
-                HStack {
-                    Text("Add Custom Combination")
-                        .font(.headline)
-                    Spacer()
-                    Button("Cancel") {
-                        isAddingNew = false
-                    }
-                    .buttonStyle(PlainButtonStyle())
-                }
-
-                Divider()
-
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Key Sequence Tokens")
-                        .font(.subheadline)
-                        .fontWeight(.semibold)
-                    Text("Enter space-separated characters or tokens (e.g., 'a b' or '=' '=')")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-
-                    TextField("e.g. = =", text: $newTokensInput)
-                        .textFieldStyle(RoundedBorderTextFieldStyle())
-                }
-
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Resulting Composed Character")
-                        .font(.subheadline)
-                        .fontWeight(.semibold)
-                    Text("The output character produced when key sequence is typed")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-
-                    TextField("e.g. ≡ or ã or €", text: $newResultInput)
-                        .textFieldStyle(RoundedBorderTextFieldStyle())
-                }
-
-                if let err = errorMessage {
-                    Text(err)
-                        .font(.caption)
-                        .foregroundColor(.red)
-                }
-
-                HStack {
-                    Spacer()
-                    Button("Save Combination") {
-                        saveNewCombination()
-                    }
-                    .buttonStyle(BorderedProminentButtonStyle())
-                }
-            }
-            .padding(20)
-            .frame(width: 440)
         }
     }
+}
 
-    private func saveNewCombination() {
-        let rawTokens = newTokensInput.trimmingCharacters(in: .whitespacesAndNewlines)
-        let result = newResultInput.trimmingCharacters(in: .whitespacesAndNewlines)
+struct CombinationRow: View {
+    let combination: CustomCombination
+    let onDelete: () -> Void
+
+    var body: some View {
+        HStack(spacing: 16) {
+            Text(combination.outputChar)
+                .font(.system(size: 22, weight: .semibold))
+                .frame(width: 46, height: 46)
+                .background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+            HStack(spacing: 6) {
+                KeyCap(label: "Compose")
+                // tokens can repeat ("= ="), so they're identified by position
+                ForEach(Array(combination.sequenceTokens.enumerated()), id: \.offset) { _, token in
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(.tertiary)
+                    KeyCap(label: token)
+                }
+            }
+
+            Spacer()
+
+            Button(action: onDelete) {
+                Image(systemName: "trash")
+                    .foregroundStyle(.red.opacity(0.85))
+            }
+            .buttonStyle(.plain)
+            .help("Delete combination")
+        }
+        .settingsCard(padding: 14)
+    }
+}
+
+struct EmptyCombinationsCard: View {
+    var body: some View {
+        VStack(spacing: 10) {
+            Image(systemName: "character.book.closed")
+                .font(.system(size: 36))
+                .foregroundStyle(.tertiary)
+            Text("No Custom Combinations Yet")
+                .font(.headline)
+            Text("Add your own sequences, they take priority over the built-in ones.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+        }
+        .padding(.vertical, 24)
+        .frame(maxWidth: .infinity)
+        .settingsCard()
+    }
+}
+
+struct AddCombinationSheet: View {
+    @EnvironmentObject var manager: ComposeKeyManager
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var tokensInput: String = ""
+    @State private var resultInput: String = ""
+    @State private var errorMessage: String? = nil
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            Text("Add Combination")
+                .font(.system(size: 20, weight: .bold))
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Key Sequence")
+                    .font(.system(size: 13, weight: .semibold))
+                Text("Space-separated characters or keysym names, e.g. '= =' or 'minus greater'.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                TextField("= =", text: $tokensInput)
+                    .textFieldStyle(.roundedBorder)
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Output")
+                    .font(.system(size: 13, weight: .semibold))
+                Text("What gets typed when the sequence is complete.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                TextField("≡", text: $resultInput)
+                    .textFieldStyle(.roundedBorder)
+            }
+
+            if let errorMessage {
+                Text(errorMessage)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            }
+
+            HStack {
+                Spacer()
+                Button("Cancel") { dismiss() }
+                    .buttonStyle(.glass)
+                    .keyboardShortcut(.cancelAction)
+                Button("Save", action: save)
+                    .buttonStyle(.glassProminent)
+                    .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(24)
+        .frame(width: 440)
+    }
+
+    private func save() {
+        let rawTokens = tokensInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        let result = resultInput.trimmingCharacters(in: .whitespacesAndNewlines)
 
         guard !rawTokens.isEmpty else {
-            errorMessage = "Please enter sequence tokens."
+            errorMessage = "Please enter a key sequence."
             return
         }
         guard !result.isEmpty else {
@@ -213,6 +207,6 @@ struct CustomCombinationsTab: View {
 
         let tokenList = rawTokens.components(separatedBy: .whitespaces).filter { !$0.isEmpty }
         manager.addCombination(tokens: tokenList, outputChar: result)
-        isAddingNew = false
+        dismiss()
     }
 }

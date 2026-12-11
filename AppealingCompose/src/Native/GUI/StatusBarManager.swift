@@ -81,20 +81,34 @@ import SwiftUI
 
         let hostingController = NSHostingController(rootView: settingsView)
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 680, height: 480),
-            styleMask: [.titled, .closable, .miniaturizable, .resizable],
+            contentRect: NSRect(x: 0, y: 0, width: 900, height: 640),
+            styleMask: [.titled, .closable, .resizable, .fullSizeContentView],
             backing: .buffered,
             defer: false
         )
-        window.center()
-        window.setFrameAutosaveName("AppealingComposeSettingsWindow")
         window.contentViewController = hostingController
         window.title = "AppealingCompose Settings"
         window.isReleasedWhenClosed = false
 
+        // No visible title bar, the pages draw their own close and Done buttons
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.isMovableByWindowBackground = true
+        for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+            window.standardWindowButton(button)?.isHidden = true
+        }
+
+        window.setContentSize(NSSize(width: 900, height: 640))
+        window.center()
+        window.setFrameAutosaveName("AppealingComposeSettingsWindowV2")
+
         self.settingsWindow = window
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    public func closeSettings() {
+        settingsWindow?.performClose(nil)
     }
 
     @objc public func quitApp() {
