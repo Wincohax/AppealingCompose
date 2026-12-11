@@ -43,8 +43,39 @@ static void ReconnectExistingClients(void) {
     CFRelease(current);
 }
 
+/*
+ Run by the installer as `AppealingCompose --install`: registers this copy with the system and enables it,
+ so it shows up in the input menu right away instead of after logging out. Returns the exit code.
+ */
+static int RegisterInputSource(void) {
+    NSBundle *bundle = [NSBundle mainBundle];
+    OSStatus registered = TISRegisterInputSource((__bridge CFURLRef)bundle.bundleURL);
+    if (registered != noErr) {
+        NSLog(@"Couldn't register the input source (%d)", (int)registered);
+        return 1;
+    }
+
+    NSDictionary *filter = @{ (__bridge NSString *)kTISPropertyBundleID: bundle.bundleIdentifier };
+    NSArray *sources = CFBridgingRelease(TISCreateInputSourceList((__bridge CFDictionaryRef)filter, true));
+
+    for (id source in sources) {
+        TISInputSourceRef inputSource = (__bridge TISInputSourceRef)source;
+        OSStatus enabled = TISEnableInputSource(inputSource);
+        if (enabled != noErr) {
+            NSLog(@"Couldn't enable the input source (%d)", (int)enabled);
+        }
+    }
+
+    return sources.count > 0 ? 0 : 1;
+}
+
 int main(int argc, char * argv[]) {
     @autoreleasepool{
+        // installer mode, register and quit without starting the input method
+        if (argc > 1 && strcmp(argv[1], "--install") == 0) {
+            return RegisterInputSource();
+        }
+
         server = [[IMKServer alloc] initWithName:(NSString*)connectionName bundleIdentifier:[[NSBundle mainBundle] bundleIdentifier]];
         NSString *ComposeFilePath = [[NSBundle mainBundle] pathForResource:@"Compose" ofType:@"pre"];
         
