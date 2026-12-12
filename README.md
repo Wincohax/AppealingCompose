@@ -83,3 +83,10 @@ Contributions are welcome. Please open an issue or pull request for bugs, enhanc
 ## License
 
 GPL‑3.0 – see the [LICENSE](LICENSE) file.
+
+##
+
+> [!NOTE]
+>
+> | [AI:W](http://0rwx.com) | AI:W "I prototyped this piece of Software by hand reading Apple Docs and Blog Posts, it was an amazing learning experience to keep pushing myself into systems programming, AI was used to make the Swift GUI and polish the final result for daily use." |
+> | ----------------------- | ------------------------------------------------------------------------------------------------ |
